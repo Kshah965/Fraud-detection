@@ -29,12 +29,12 @@ def generate_user_profiles(num_users: int = NUM_USERS) -> pd.DataFrame:
         'mean_amount': np.random.lognormal(mean=3.0, sigma=1.0, size=num_users),
         'std_amount': np.random.uniform(5, 50, size=num_users),
         'tx_per_day': np.random.poisson(lam=2.5, size=num_users),
-        'active_hour_start': np.random.randint(6, 11, size=num_users),
+        'active_hour_start': np.random.randint(6, 11, size=num_users), 
         'active_hour_end': np.random.randint(18, 24, size=num_users)
     })
 
-    profiles['mean_amount'] = profiles['mean_amount'].clip(lower=5.0)
-    profiles['tx_per_day'] = profiles['tx_per_day'].clip(lower=1)
+    profiles['mean_amount'] = profiles['mean_amount'].clip(lower=5.0) #min amount per person 
+    profiles['tx_per_day'] = profiles['tx_per_day'].clip(lower=1) #min transactions per day
 
     return profiles
 
@@ -51,7 +51,7 @@ def generate_normal_transactions(user_profiles: pd.DataFrame, num_days: int = NU
 
         for _, user in user_profiles.iterrows():
             daily_tx_count = user['tx_per_day']
-            if is_weekend:
+            if is_weekend: #reduce weekend activity by 30-70%
                 daily_tx_count = max(0, int(daily_tx_count * np.random.uniform(0.3, 0.8)))
 
             if daily_tx_count == 0:
@@ -84,7 +84,7 @@ def inject_amount_spikes(df: pd.DataFrame, rate: float = ANOMALY_RATE) -> pd.Dat
     """Inject transactions with abnormally high amounts."""
     spike_idx = df.sample(frac=rate, random_state=RANDOM_SEED).index
     multipliers = np.random.uniform(10, 50, size=len(spike_idx))
-    # Use .round() (the pandas Series method), not the round() builtin —
+    
     # avoids version-dependent behavior when applied to a Series.
     df.loc[spike_idx, 'amount'] = (df.loc[spike_idx, 'amount'] * multipliers).round(2)
     df.loc[spike_idx, 'is_anomaly'] = 1
