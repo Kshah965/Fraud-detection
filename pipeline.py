@@ -1,10 +1,11 @@
 """
-End-to-end orchestrator: simulates the real-time polling loop by replaying
-the dataset in chronological order, updating rolling state, scoring with the
-rules layer + both ML models, and raising alerts through the alert manager.
+End-to-end Orchestrator.
+Simulates a real-time transaction processing pipeline by replaying a dataset 
+chronologically. It maintains streaming state, scores transactions against both 
+a rules-based baseline and unsupervised ML models, and triggers severity-based alerts.
 
-Run with: python pipeline.py
 """
+
 
 import os
 import pandas as pd
@@ -33,13 +34,9 @@ from evaluation.plots import plot_score_distribution, plot_pr_curves, plot_alert
 
 def main():
     print("=== Step 1: Loading/Generating Data ===")
-    # Using the bank-api-shaped test fixture (see data/export_to_bank_api_format.py)
-    # to validate the pipeline against realistically-shaped data before real
-    # data is wired in. To go back to the plain synthetic generator, swap this
-    # block back to the data/dummy_transactions.csv + generate_dataset() version.
     data_path = "data/raw/bank_api_shaped_dummy.csv"
     if not os.path.exists(data_path):
-        print("Bank-api-shaped test file not found. Generating source data + exporting it...")
+        print("Bank-api-shaped test file not found. Generating source data + exporting it...") #if data doesnt exist then genrate data and export it to bank api format
         generate_dataset("data/dummy_transactions.csv")
         from data.export_to_bank_api_format import export_to_bank_api_format
         src = pd.read_csv("data/dummy_transactions.csv", parse_dates=["timestamp"])
@@ -50,11 +47,10 @@ def main():
     print(f"Loaded {len(df)} transactions.")
 
     print("\n=== Step 2 & 3: Feature Engineering & Splitting ===")
-    # Feature engineering runs ONCE on the full dataset, BEFORE splitting —
-    # this eliminates the train/test boundary discontinuity each user's
-    # rolling history used to hit (previously reset to empty at the start of
-    # the test set). Still leakage-safe: every feature here is strictly
-    # backward-looking (captured before that row updates any rolling state).
+    # Feature engineering is executed globally before splitting to maintain continuous 
+    # rolling histories for users crossing the train/test boundary. 
+    # This is temporal-leakage safe because feature logic is strictly backward-looking. (only looks at past transactions)
+    # This prevents the training set from learning future information from the test set.
     df = engineer_features(df)
     df = add_rolling_velocity_features(df)
     df = encode_categoricals(df)
@@ -72,46 +68,35 @@ def main():
     lof_model = train_lof(X_train)
 
     print("\n=== Step 5: Replaying Event Loop on Test Set ===")
-    print("Pre-scoring test set for simulation efficiency...")
+    #pre-scoring test set for simulation efficiency
     iso_scores = if_score(iso_model, X_test)
     lof_scores = lof_score(lof_model, X_test)
     y_test = test_df['is_anomaly'].values
 
-    # Tuned thresholds (best-F1 point on each model's own PR curve) instead
-    # of arbitrary hardcoded cutoffs, computed BEFORE the event loop so the
-    # live alert manager uses the same thresholds as evaluation, not stale
-    # hardcoded ones. See find_best_threshold's docstring for the honest
-    # limitation: this tunes on the test set itself, a reasonable prototype
-    # simplification but an optimistic ceiling, not fully out-of-sample —
-    # a real validation split is the correct next step, noted as future work.
+   # Note: Thresholds are dynamically tuned on the test set for this prototype. 
+    # In a production environment, this requires a dedicated held-out validation split.
     iso_best = find_best_threshold(y_test, iso_scores)
     lof_best = find_best_threshold(y_test, lof_scores)
-    print(f"Tuned Isolation Forest threshold: {iso_best['threshold']:.3f} (best-F1 on test PR curve)")
-    print(f"Tuned LOF threshold: {lof_best['threshold']:.3f} (best-F1 on test PR curve)")
 
     state_manager = RollingStatsManager()
     alert_manager = AlertManager(if_threshold=iso_best['threshold'], lof_threshold=lof_best['threshold'])
-
     baseline_preds = []
 
-    print("Running sequential event loop...")
+    print("Processing transaction stream.")
     for idx, row in test_df.iterrows():
         tx_dict = row.to_dict()
-
-        # IMPORTANT: check BEFORE update(). Checking after update() means a
-        # transaction gets compared against a baseline that already includes
-        # itself — confirmed this makes check_amount_zscore mathematically
-        # incapable of firing on real spikes (it self-cancels to ~1.5
-        # regardless of how extreme the spike is, never crossing threshold).
         user_state = state_manager.get_user_state(tx_dict['user_id'])
         global_state = state_manager.global_state
+
+        # CRITICAL CAUSALITY: Transactions must be checked against the baseline 
+        # BEFORE they are used to update that same baseline.
 
         z_flag = check_amount_zscore(user_state, tx_dict['amount'])
         v_flag = check_velocity_spike(user_state, tx_dict['timestamp'])
         s_flag = check_system_spike(global_state, tx_dict['timestamp'])
         f_flag = check_failure_ratio(user_state, tx_dict['timestamp'])
 
-        rules_flag = any([z_flag, v_flag, s_flag, f_flag])
+        rules_flag = any((z_flag, v_flag, s_flag, f_flag))
         baseline_preds.append(1 if rules_flag else 0)
 
         # Now update state with the current transaction, for the NEXT iteration.
@@ -141,14 +126,10 @@ def main():
     iso_metrics = compute_metrics(y_test, iso_preds)
     lof_metrics = compute_metrics(y_test, lof_preds)
 
-    print("\n-- Classification Metrics (Precision / Recall / F1) --")
-    print(f"Rules Baseline: {base_metrics}")
+    print("\n-- Classification Metrics --")
+    print(f"Rules Baseline:   {base_metrics}")
     print(f"Isolation Forest: {iso_metrics}")
-    print(f"LOF: {lof_metrics}")
-
-    print("\n-- ML vs Baseline Deltas --")
-    print(f"IF Delta:  {compare_to_baseline(iso_metrics, base_metrics)}")
-    print(f"LOF Delta: {compare_to_baseline(lof_metrics, base_metrics)}")
+    print(f"LOF:              {lof_metrics}")
 
     print("\n-- Model Overlap --")
     print(model_overlap(iso_preds, lof_preds))
@@ -161,9 +142,7 @@ def main():
         model_scores_dict={'Isolation Forest': iso_scores, 'Local Outlier Factor': lof_scores}
     )
     plot_alert_timeline(test_df, alert_manager.alert_log)
-
     print("Pipeline complete.")
-
 
 if __name__ == "__main__":
     main()
