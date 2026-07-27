@@ -1,7 +1,31 @@
+# Virtual Environments
 venv/
+env/
+.venv/
+
+# Python Bytecode & Caches
 __pycache__/
-*.pyc
-.env
+*.py[cod]
+*$py.class
 *.egg-info/
 .ipynb_checkpoints/
-data/dummy_transactions.csv
+.pytest_cache/
+
+# Environment Variables & Secrets
+.env
+.env.local
+
+# Data Directory (Ignores all CSVs inside data/ and data/raw/)
+data/*.csv
+data/**/*.csv
+!data/.gitkeep
+
+# Generated Plot Artifacts (Ignores all runtime PNG images)
+eval_plots/*.png
+!eval_plots/.gitkeep
+
+# IDE & OS System Files
+.vscode/
+.idea/
+.DS_Store
+*.swp

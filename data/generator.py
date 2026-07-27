@@ -3,25 +3,24 @@ Synthetic transaction data generator.
 
 Simulates NUM_DAYS of transaction activity across NUM_USERS synthetic users,
 with realistic daily/weekly seasonality, then injects three categories of
-labeled anomalies for evaluation purposes only.
+labeled anomalies for evaluation purposes.
 
 Fields per transaction:
     transaction_id, user_id, timestamp, amount, transaction_type,
     status, endpoint, latency_ms, is_anomaly
-
-is_anomaly is ground truth - don't use it as a model input feature.
 """
 
-import pandas as pd
-import numpy as np
 import uuid
 from datetime import timedelta
 
-from config import NUM_USERS, NUM_DAYS, ANOMALY_RATE, RANDOM_SEED, START_DATE
+import numpy as np
+import pandas as pd
+
+from config import ANOMALY_RATE, NUM_DAYS, NUM_USERS, RANDOM_SEED, START_DATE
 
 
 def generate_user_profiles(num_users: int = NUM_USERS) -> pd.DataFrame:
-    """Create a baseline profile per synthetic user."""
+    """Create a baseline behavior profile per synthetic user."""
     np.random.seed(RANDOM_SEED)
 
     profiles = pd.DataFrame({
@@ -33,14 +32,15 @@ def generate_user_profiles(num_users: int = NUM_USERS) -> pd.DataFrame:
         'active_hour_end': np.random.randint(18, 24, size=num_users)
     })
 
-    profiles['mean_amount'] = profiles['mean_amount'].clip(lower=5.0) #min amount per person 
-    profiles['tx_per_day'] = profiles['tx_per_day'].clip(lower=1) #min transactions per day
+    # Ensure realistic floor values for user profile metrics
+    profiles['mean_amount'] = profiles['mean_amount'].clip(lower=5.0)
+    profiles['tx_per_day'] = profiles['tx_per_day'].clip(lower=1)
 
     return profiles
 
 
 def generate_normal_transactions(user_profiles: pd.DataFrame, num_days: int = NUM_DAYS) -> pd.DataFrame:
-    """Generate background 'normal' transactions over num_days."""
+    """Generate background 'normal' transaction records over num_days."""
     records = []
     endpoints = ['/api/v1/checkout', '/api/v1/transfer', '/api/v1/subscription']
     tx_types = ['purchase', 'p2p_transfer', 'recurring']
@@ -51,7 +51,8 @@ def generate_normal_transactions(user_profiles: pd.DataFrame, num_days: int = NU
 
         for _, user in user_profiles.iterrows():
             daily_tx_count = user['tx_per_day']
-            if is_weekend: #reduce weekend activity by 30-70%
+            if is_weekend:
+                # Reduce weekend traffic intensity
                 daily_tx_count = max(0, int(daily_tx_count * np.random.uniform(0.3, 0.8)))
 
             if daily_tx_count == 0:
@@ -81,18 +82,17 @@ def generate_normal_transactions(user_profiles: pd.DataFrame, num_days: int = NU
 
 
 def inject_amount_spikes(df: pd.DataFrame, rate: float = ANOMALY_RATE) -> pd.DataFrame:
-    """Inject transactions with abnormally high amounts."""
+    """Inject transactions with abnormally high purchase amounts."""
     spike_idx = df.sample(frac=rate, random_state=RANDOM_SEED).index
     multipliers = np.random.uniform(10, 50, size=len(spike_idx))
     
-    # avoids version-dependent behavior when applied to a Series.
     df.loc[spike_idx, 'amount'] = (df.loc[spike_idx, 'amount'] * multipliers).round(2)
     df.loc[spike_idx, 'is_anomaly'] = 1
     return df
 
 
 def inject_velocity_bursts(df: pd.DataFrame, num_bursts: int = 15) -> pd.DataFrame:
-    """Inject bursts of rapid-fire transactions from one user."""
+    """Inject bursts of rapid-fire transactions from single users (e.g., bot activity)."""
     burst_records = []
     users = df['user_id'].unique()
 
@@ -124,7 +124,7 @@ def inject_velocity_bursts(df: pd.DataFrame, num_bursts: int = 15) -> pd.DataFra
 
 
 def inject_system_spikes(df: pd.DataFrame) -> pd.DataFrame:
-    """Inject a sudden surge in overall volume/failure rate."""
+    """Inject sudden high-volume infrastructure/API latency failures."""
     spike_records = []
     users = df['user_id'].unique()
     outage_start = START_DATE + timedelta(days=NUM_DAYS // 2, hours=14)
@@ -149,29 +149,23 @@ def inject_system_spikes(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def generate_dataset(save_path: str = "data/dummy_transactions.csv") -> pd.DataFrame:
-    """Full pipeline execution."""
+    """Executes full synthetic dataset generation pipeline."""
     print("Generating user profiles...")
     profiles = generate_user_profiles()
 
     print("Generating normal traffic...")
     df = generate_normal_transactions(profiles)
 
-    print("Injecting amount spikes...")
+    print("Injecting anomaly patterns...")
     df = inject_amount_spikes(df)
-
-    print("Injecting velocity bursts...")
     df = inject_velocity_bursts(df)
-
-    print("Injecting system spikes...")
     df = inject_system_spikes(df)
 
-    print("Sorting and saving...")
+    print("Sorting chronologically and exporting...")
     df = df.sort_values('timestamp').reset_index(drop=True)
     df.to_csv(save_path, index=False)
 
-    print(f"\nDone! Generated {len(df)} transactions. Saved to {save_path}.")
-    print(df['is_anomaly'].value_counts(normalize=True).rename({0: 'Normal (0)', 1: 'Anomaly (1)'}))
-
+    print(f"\nDataset Ready! Total records: {len(df)}. Saved to '{save_path}'.")
     return df
 
 

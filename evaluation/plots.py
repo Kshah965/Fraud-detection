@@ -1,19 +1,26 @@
 """
 Visualizations for the results write-up: score distributions, precision-recall
-curves, and an alert timeline overlaying detections against ground truth.
+curves, model agreement matrices, and an alert timeline overlaying detections
+against ground truth.
 """
 
+import os
 import matplotlib.pyplot as plt
-from sklearn.metrics import precision_recall_curve, auc
-import pandas as pd
 import numpy as np
+import pandas as pd
+import seaborn as sns
+from sklearn.metrics import auc, precision_recall_curve
+
+# Directory where output plots will be stored
+OUTPUT_DIR = "eval_plots"
 
 
-def plot_score_distribution(scores, is_anomaly, title="Anomaly Score Distribution"):
+def plot_score_distribution(scores, is_anomaly, title="Anomaly Score Distribution", filename="score_distribution.png"):
     """
-    Histogram of anomaly scores, split by true label, to see separation quality.
-    Uses a log scale on the y-axis to account for extreme class imbalance.
+    Histogram of anomaly scores split by true label to assess separation quality.
+    Saves the output image to the eval_plots/ directory.
     """
+    os.makedirs(OUTPUT_DIR, exist_ok=True)
     scores = np.array(scores)
     is_anomaly = np.array(is_anomaly)
 
@@ -26,20 +33,18 @@ def plot_score_distribution(scores, is_anomaly, title="Anomaly Score Distributio
     plt.ylabel('Frequency (Log Scale)')
     plt.legend()
     plt.grid(True, alpha=0.3)
-    plt.show()
+
+    save_path = os.path.join(OUTPUT_DIR, filename)
+    plt.savefig(save_path, bbox_inches='tight', dpi=300)
+    print(f"Saved plot: {save_path}")
+    plt.close()
 
 
-def plot_pr_curves(y_true, model_scores_dict):
+def plot_pr_curves(y_true, model_scores_dict, filename="pr_curves.png"):
     """
-    Plots multiple Precision-Recall curves on the same graph for model comparison.
-
-    Args:
-        y_true: Array of ground truth labels (0 for normal, 1 for anomaly)
-        model_scores_dict: Dictionary formatted as {'Model Name': array_of_scores}
-                            Scores must already be oriented so higher = more anomalous
-                            (both isolation_forest_model.py and lof_model.py already
-                            invert sklearn's raw decision_function output for this).
+    Plots Precision-Recall curves for multiple models on a single graph and saves to file.
     """
+    os.makedirs(OUTPUT_DIR, exist_ok=True)
     plt.figure(figsize=(10, 8))
     colors = ['purple', 'teal', 'darkorange', 'navy']
 
@@ -55,14 +60,68 @@ def plot_pr_curves(y_true, model_scores_dict):
     plt.ylabel('Precision (Positive Predictive Value)')
     plt.legend(loc="upper right")
     plt.grid(True, alpha=0.3)
-    plt.show()
+
+    save_path = os.path.join(OUTPUT_DIR, filename)
+    plt.savefig(save_path, bbox_inches='tight', dpi=300)
+    print(f"Saved plot: {save_path}")
+    plt.close()
 
 
-def plot_alert_timeline(df, alert_log):
+def plot_agreement_matrix(overlap_dict: dict, filename="model_agreement_matrix.png"):
     """
-    Timeline plot: transaction volume over time, with injected ground-truth
-    anomaly windows marked, and system alerts overlaid as indicators.
+    Visualizes the 2x2 Model Agreement Matrix between Isolation Forest and LOF.
+
+    Args:
+        overlap_dict (dict): Dictionary output from evaluation.model_overlap() containing
+                             'both', 'if_only', 'lof_only', and 'neither'.
+        filename (str): Target PNG image filename.
     """
+    os.makedirs(OUTPUT_DIR, exist_ok=True)
+
+    # Format data into a 2x2 array matching IF (rows) vs LOF (columns)
+    matrix = np.array([
+        [overlap_dict.get('both', 0), overlap_dict.get('if_only', 0)],
+        [overlap_dict.get('lof_only', 0), overlap_dict.get('neither', 0)]
+    ])
+
+    labels = [
+        ['Both Flagged\n(High Consensus)', 'IF Only\n(Global Outliers)'],
+        ['LOF Only\n(Local Outliers)', 'Neither Flagged\n(Normal Traffic)']
+    ]
+
+    # Format numerical counts with custom cell labels
+    annot_matrix = np.empty((2, 2), dtype=object)
+    for i in range(2):
+        for j in range(2):
+            annot_matrix[i, j] = f"{labels[i][j]}\n\nCount: {matrix[i, j]:,}"
+
+    plt.figure(figsize=(8, 6))
+    sns.heatmap(
+        matrix,
+        annot=annot_matrix,
+        fmt="",
+        cmap="Blues",
+        cbar=False,
+        xticklabels=['LOF Flagged (1)', 'LOF Normal (0)'],
+        yticklabels=['IF Flagged (1)', 'IF Normal (0)']
+    )
+
+    plt.title("Inter-Model Agreement Matrix (Isolation Forest vs. LOF)")
+    plt.ylabel("Isolation Forest Output")
+    plt.xlabel("Local Outlier Factor Output")
+
+    save_path = os.path.join(OUTPUT_DIR, filename)
+    plt.savefig(save_path, bbox_inches='tight', dpi=300)
+    print(f"Saved plot: {save_path}")
+    plt.close()
+
+
+def plot_alert_timeline(df, alert_log, filename="alert_timeline.png"):
+    """
+    Plots transaction volume over time overlaid with actual anomalies and system alerts.
+    Saves the resulting timeline image to file.
+    """
+    os.makedirs(OUTPUT_DIR, exist_ok=True)
     plt.figure(figsize=(15, 6))
 
     df_plot = df.copy()
@@ -90,4 +149,8 @@ def plot_alert_timeline(df, alert_log):
     plt.ylabel('Hourly Transaction Count')
     plt.legend(loc='upper right')
     plt.tight_layout()
-    plt.show()
+
+    save_path = os.path.join(OUTPUT_DIR, filename)
+    plt.savefig(save_path, bbox_inches='tight', dpi=300)
+    print(f"Saved plot: {save_path}")
+    plt.close()
