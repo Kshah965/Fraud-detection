@@ -31,8 +31,9 @@ Known limitations to note in your write-up:
     in the report: results here likely overstate real-world performance.
 """
 
-import pandas as pd
 from datetime import datetime, timedelta
+
+import pandas as pd
 
 REQUIRED_COLUMNS = [
     "step", "type", "amount", "nameOrig", "oldbalanceOrg", "newbalanceOrig",
