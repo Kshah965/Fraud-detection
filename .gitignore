@@ -5,3 +5,4 @@ __pycache__/
 *.egg-info/
 .ipynb_checkpoints/
 data/dummy_transactions.csv
+data/raw/bank_api_shaped_dummy.csv

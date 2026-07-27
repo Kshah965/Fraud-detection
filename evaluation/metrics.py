@@ -19,7 +19,7 @@ def find_best_threshold(y_true, scores) -> dict:
     Scan the precision-recall curve and return the score threshold that
     maximizes F1, replacing an arbitrary hardcoded cutoff.
 
-    LIMITATION worth flagging in your report: this picks the threshold using
+    this picks the threshold using
     the TEST set's own labels, which is a mild form of overfitting to test —
     the reported F1 at this threshold is closer to a ceiling than a fully
     honest out-of-sample number. The correct setup is a held-out validation
@@ -31,6 +31,7 @@ def find_best_threshold(y_true, scores) -> dict:
     f1_scores = 2 * (precision * recall) / (precision + recall + 1e-12)
     # thresholds has one fewer element than precision/recall by construction
     best_idx = np.argmax(f1_scores[:-1])
+    
     return {
         'threshold': thresholds[best_idx],
         'precision': precision[best_idx],
