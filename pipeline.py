@@ -53,6 +53,10 @@ from models.rules_baseline import (
 
 
 def main(dataset_type: str = "synthetic"):
+    """basic pipleline: load data or generate if doesnt exist.
+    after loading feature engineering- (get the user patterns) then 
+    split the data into train and test sets 
+     train the models then test then evaluate i.e plots raise alert if needed """
     print(f"=== Step 1: Loading Data (Source: {dataset_type.upper()}) ===")
     
     if dataset_type == "paysim":

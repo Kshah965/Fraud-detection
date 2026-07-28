@@ -48,7 +48,7 @@ LOF_CONTAMINATION = 0.04
 # IF rather than a genuinely different local/contextual detector. 300 is
 # the chosen tradeoff: F1 0.148->0.582, keeping ~39% overlap with IF.
 LOF_N_NEIGHBORS = 300
-RANDOM_SEED = 42
+RANDOM_SEED = 30
 
 # --- Alerting ---
 ALERT_COOLDOWN_SECONDS = 300

@@ -3,12 +3,12 @@ Preprocessing: turn raw transactions + rolling stats into a clean feature
 matrix ready for the ML models (Isolation Forest, LOF).
 """
 
-import pandas as pd
 import numpy as np
+import pandas as pd
 from sklearn.preprocessing import StandardScaler
 
+from config import LONG_WINDOW_MIN, SHORT_WINDOW_MIN
 from features.rolling_stats import RollingStatsManager
-from config import SHORT_WINDOW_MIN, LONG_WINDOW_MIN
 
 
 def add_rolling_velocity_features(df: pd.DataFrame) -> pd.DataFrame:
