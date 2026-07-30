@@ -1,10 +1,6 @@
 from sklearn.neighbors import LocalOutlierFactor
 
-try:
-    from config import LOF_CONTAMINATION, LOF_N_NEIGHBORS
-except ModuleNotFoundError:
-    LOF_CONTAMINATION = 0.01
-    LOF_N_NEIGHBORS = 20
+from config import LOF_CONTAMINATION, LOF_N_NEIGHBORS
 
 
 def train_lof(feature_matrix):

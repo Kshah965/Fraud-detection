@@ -7,7 +7,11 @@ caught here.
 from datetime import datetime, timedelta
 
 from features.rolling_stats import UserRollingState
-from models.rules_baseline import check_amount_zscore, check_velocity_spike, check_failure_ratio
+from models.rules_baseline import (
+    check_amount_zscore,
+    check_failure_ratio,
+    check_velocity_spike,
+)
 
 
 def make_transaction(ts, amount=10.0, status='success'):

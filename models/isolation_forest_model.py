@@ -1,10 +1,6 @@
 from sklearn.ensemble import IsolationForest
 
-try:
-    from config import ISOLATION_FOREST_CONTAMINATION, RANDOM_SEED
-except ModuleNotFoundError:
-    ISOLATION_FOREST_CONTAMINATION = 0.01
-    RANDOM_SEED = 42
+from config import ISOLATION_FOREST_CONTAMINATION, RANDOM_SEED
 
 
 def train_isolation_forest(feature_matrix):
