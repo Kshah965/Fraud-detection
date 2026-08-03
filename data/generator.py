@@ -41,6 +41,7 @@ def generate_user_profiles(num_users: int = NUM_USERS) -> pd.DataFrame:
 
 def generate_normal_transactions(user_profiles: pd.DataFrame, num_days: int = NUM_DAYS) -> pd.DataFrame:
     """Generate background 'normal' transaction records over num_days."""
+    #creates transaction records based on user profiles. 
     records = []
     endpoints = ['/api/v1/checkout', '/api/v1/transfer', '/api/v1/subscription']
     tx_types = ['purchase', 'p2p_transfer', 'recurring']

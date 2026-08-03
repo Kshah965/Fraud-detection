@@ -14,7 +14,6 @@ from alerting.alert_manager import AlertManager
 
 # Data Loaders & Generator
 from data.generator import generate_dataset
-from data.loader import load_dataset as load_paysim_dataset
 from data.loader_bank_api import load_bank_api_csv
 from evaluation.metrics import (
     compare_to_baseline,
@@ -59,13 +58,8 @@ def main(dataset_type: str = "synthetic"):
      train the models then test then evaluate i.e plots raise alert if needed """
     print(f"=== Step 1: Loading Data (Source: {dataset_type.upper()}) ===")
     
-    if dataset_type == "paysim":
-        paysim_path = "data/raw/paysim.csv"
-        if not os.path.exists(paysim_path):
-            raise FileNotFoundError(f"PaySim file not found at '{paysim_path}'. Place paysim.csv in data/raw/")
-        df = load_paysim_dataset(paysim_path)
 
-    elif dataset_type == "bank_api":
+    if dataset_type == "bank_api":
         # For raw Bank API CSVs containing pan_mobile, transaction_amount, target, etc.
         data_path = "data/raw/bank_api_sample_TESTONLY.csv"
         if not os.path.exists(data_path):
@@ -206,5 +200,5 @@ def main(dataset_type: str = "synthetic"):
     print("\nPipeline execution complete! All 5 plots saved in 'eval_plots/'.")
 
 if __name__ == "__main__":
-    # Options: "synthetic", "paysim", or "bank_api"
+    # Options: "synthetic", or "bank_api"
     main(dataset_type="synthetic")
