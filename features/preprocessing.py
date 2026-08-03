@@ -127,12 +127,7 @@ def scale_features(train_df: pd.DataFrame, test_df: pd.DataFrame):
     Fit StandardScaler on train only, apply to both train and test.
     `status` is dropped here (non-numeric) but its signal survives via the
     is_failed column added in engineer_features, which is NOT in drop_cols.
-
-    Also drops any column starting with '_' — this is the convention both
-    data/loader.py and data/loader_bank_api.py use for extra reference
-    fields (e.g. _currency, _oldbalanceOrg) that are kept for optional
-    investigation but aren't meant to be fed to the model as-is (they're
-    non-numeric or would need their own explicit encoding first).
+    
     """
     drop_cols = ['transaction_id', 'user_id', 'timestamp', 'status', 'is_anomaly']
     drop_cols += [c for c in train_df.columns if c.startswith('_')]

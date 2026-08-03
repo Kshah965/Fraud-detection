@@ -9,7 +9,7 @@ Exponentially Weighted Moving Averages (EWMA) for memory efficiency.
 from collections import deque
 from datetime import timedelta
 
-from config import LONG_WINDOW_MIN, EWMA_ALPHA
+from config import EWMA_ALPHA, LONG_WINDOW_MIN
 
 
 class UserRollingState:

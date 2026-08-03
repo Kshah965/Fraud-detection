@@ -14,9 +14,7 @@ from alerting.alert_manager import AlertManager
 
 # Data Loaders & Generator
 from data.generator import generate_dataset
-from data.loader_bank_api import load_bank_api_csv
 from evaluation.metrics import (
-    compare_to_baseline,
     compute_metrics,
     find_best_threshold,
     model_overlap,
@@ -57,23 +55,13 @@ def main(dataset_type: str = "synthetic"):
     split the data into train and test sets 
      train the models then test then evaluate i.e plots raise alert if needed """
     print(f"=== Step 1: Loading Data (Source: {dataset_type.upper()}) ===")
+     
+    data_path = "data/dummy_transactions.csv"
+    if not os.path.exists(data_path):
+        print("Synthetic dataset not found. Generating dummy transactions...")
+        generate_dataset(data_path)
     
-
-    if dataset_type == "bank_api":
-        # For raw Bank API CSVs containing pan_mobile, transaction_amount, target, etc.
-        data_path = "data/raw/bank_api_sample_TESTONLY.csv"
-        if not os.path.exists(data_path):
-            raise FileNotFoundError(f"Bank API sample file not found at '{data_path}'.")
-        df = load_bank_api_csv(data_path, timestamp_col="timestamp")
-
-    else:
-        # Default: Synthetic Generated Dataset (already formatted in core schema)
-        data_path = "data/dummy_transactions.csv"
-        if not os.path.exists(data_path):
-            print("Synthetic dataset not found. Generating dummy transactions...")
-            generate_dataset(data_path)
-        
-        df = pd.read_csv(data_path, parse_dates=["timestamp"])
+    df = pd.read_csv(data_path, parse_dates=["timestamp"])
 
     print(f"Loaded {len(df)} transactions.")
 
@@ -83,7 +71,7 @@ def main(dataset_type: str = "synthetic"):
     df = encode_categoricals(df)
 
     train_df, test_df = time_based_split(df, test_size=0.2)
-    X_train, X_test, scaler = scale_features(train_df, test_df)
+    X_train, X_test, sacler = scale_features(train_df, test_df) 
 
     print(f"Train size: {len(X_train)} | Test size: {len(X_test)}")
 
@@ -200,5 +188,4 @@ def main(dataset_type: str = "synthetic"):
     print("\nPipeline execution complete! All 5 plots saved in 'eval_plots/'.")
 
 if __name__ == "__main__":
-    # Options: "synthetic", or "bank_api"
     main(dataset_type="synthetic")
