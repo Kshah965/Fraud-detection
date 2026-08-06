@@ -53,7 +53,7 @@ def main(dataset_type: str = "synthetic"):
     """basic pipleline: load data or generate if doesnt exist.
     after loading feature engineering- (get the user patterns) then 
     split the data into train and test sets 
-     train the models then test then evaluate i.e plots raise alert if needed """
+    train the models then test then evaluate i.e plots raise alert if needed """
     print(f"=== Step 1: Loading Data (Source: {dataset_type.upper()}) ===")
      
     data_path = "data/dummy_transactions.csv"
@@ -68,10 +68,10 @@ def main(dataset_type: str = "synthetic"):
     print("\n=== Step 2 & 3: Feature Engineering & Splitting ===")
     df = engineer_features(df)
     df = add_rolling_velocity_features(df)
-    df = encode_categoricals(df)
+    df = encode_categoricals(df) #changes to numbers machine can recognize
 
     train_df, test_df = time_based_split(df, test_size=0.2)
-    X_train, X_test, sacler = scale_features(train_df, test_df) 
+    X_train, X_test, scaler = scale_features(train_df, test_df) 
 
     print(f"Train size: {len(X_train)} | Test size: {len(X_test)}")
 
@@ -82,10 +82,10 @@ def main(dataset_type: str = "synthetic"):
     print("Training Local Outlier Factor...")
     lof_model = train_lof(X_train)
 
-    print("\n=== Step 5: Replaying Event Loop on Test Set ===")
+    print("\n=== Step 5: Replaying Event Loop on Test Set ===") #basically testing modl on the test set
     iso_scores = if_score(iso_model, X_test)
     lof_scores = lof_score(lof_model, X_test)
-    y_test = test_df['is_anomaly'].values
+    y_test = test_df['is_anomaly'].values # ground truth labels for evaluation
 
     iso_best = find_best_threshold(y_test, iso_scores)
     lof_best = find_best_threshold(y_test, lof_scores)

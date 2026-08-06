@@ -1,10 +1,7 @@
 """
 Central configuration for the anomaly detection pipeline.
-Most values are plain constants — they're tuning knobs, not secrets, so
-there's no real benefit to moving all of them into environment variables.
-A small number of deployment-specific settings (data paths, poll interval)
-are read from the environment instead, since those are the ones that
-legitimately differ between a local dev run and a real deployment.
+Most values are plain constants — they're tuning knobs
+
 """
 
 import os
